@@ -40,6 +40,20 @@ class Settings(BaseSettings):
     llm_top_p: float = 1.0
     llm_retry_attempts: int = 3  # Retry 3 times before raising error
 
+    # API settings
+    api_host: str = "0.0.0.0"
+    api_port: int = 8000
+    api_workers: int = 1  # Single worker for in-memory session manager
+    max_concurrent_optimizations: int = 5  # Maximum concurrent optimizations
+    session_timeout_minutes: int = 60  # Auto-cleanup stale sessions
+    websocket_keepalive_interval: int = 30  # WebSocket ping interval in seconds
+
+    # CORS settings
+    cors_origins: list = ["http://localhost:3000", "http://localhost:8000"]
+    cors_allow_credentials: bool = True
+    cors_allow_methods: list = ["*"]
+    cors_allow_headers: list = ["*"]
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"

@@ -103,7 +103,6 @@ def agent_planner_node(state: OptimizationState) -> OptimizationState:
     # Note: We don't add messages to state to prevent exponential growth
     # The messages field with operator.add causes exponential state size issues
     return {
-        **state,
         "next_action": action,
         "reasoning": reasoning
     }
@@ -129,7 +128,6 @@ def generate_geometry_node(state: OptimizationState) -> OptimizationState:
     )
 
     return {
-        **state,
         "current_geometry": new_geometry,
         "current_results": None,  # Clear old results
         "design_history": [new_geometry]  # Appends due to operator.add
@@ -167,7 +165,6 @@ def run_cfd_node(state: OptimizationState) -> OptimizationState:
 
     # Update best design
     updated_state = {
-        **state,
         "current_results": results,
         "results_history": [results],
         "improvement_history": [improvement]
@@ -181,6 +178,7 @@ def run_cfd_node(state: OptimizationState) -> OptimizationState:
     if not constraint_satisfied:
         violation = f"Iteration {state['iteration']}: Cl={results['Cl']:.3f} < 0.30 (Cd={results['Cd']:.4f})"
         updated_state["constraint_violations"] = [violation]
+        print(f"[DEBUG] Constraint violation recorded. Total violations: {len(state.get('constraint_violations', [])) + 1}")
 
     # Persist to CSV
     save_to_history(
@@ -209,9 +207,11 @@ def check_convergence_node(state: OptimizationState) -> OptimizationState:
     # Rule 1: Max iterations
     if state["iteration"] >= state["max_iterations"]:
         return {
-            **state,
             "converged": True,
-            "convergence_reason": "Maximum iterations reached"
+            "convergence_reason": "Maximum iterations reached",
+            "iteration": state["iteration"],
+            "max_iterations": state["max_iterations"],
+            "retry_count": state.get("retry_count", 0)
         }
 
     # Rule 2: Diminishing returns (need at least 3 evaluations to check trend)
@@ -220,9 +220,11 @@ def check_convergence_node(state: OptimizationState) -> OptimizationState:
         recent_improvements = state["improvement_history"][-2:]
         if all(imp < 0.5 for imp in recent_improvements):
             return {
-                **state,
                 "converged": True,
-                "convergence_reason": "Improvement below 0.5% threshold for 2 iterations"
+                "convergence_reason": "Improvement below 0.5% threshold for 2 iterations",
+                "iteration": state["iteration"],
+                "max_iterations": state["max_iterations"],
+                "retry_count": state.get("retry_count", 0)
             }
 
     # Continue optimization
@@ -241,7 +243,6 @@ def increment_iteration_node(state: OptimizationState) -> OptimizationState:
     save_state_snapshot(state["session_id"], state)
 
     return {
-        **state,
         "iteration": state["iteration"] + 1,
         "current_geometry": None,  # Clear to trigger new generation
         "current_results": None  # Clear to trigger new evaluation

@@ -2,7 +2,6 @@
 LangGraph state schema - single source of truth for optimization
 """
 from typing import TypedDict, List, Optional, Annotated
-from langchain_core.messages import BaseMessage
 import operator
 
 
@@ -48,7 +47,6 @@ class OptimizationState(TypedDict):
     results_history: Annotated[List[AeroResults], operator.add]
 
     # ===== Agent Decision-Making =====
-    messages: Annotated[List[BaseMessage], operator.add]  # LLM conversation
     next_action: str  # "generate" | "evaluate" | "converged"
     reasoning: str  # Agent's explanation for action
 
