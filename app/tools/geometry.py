@@ -1,7 +1,7 @@
 """
 NACA airfoil geometry generation
 """
-from typing import List
+from typing import List, Optional, Dict
 import numpy as np
 from app.graph.state import GeometryParams, AeroResults
 
@@ -9,7 +9,9 @@ from app.graph.state import GeometryParams, AeroResults
 def generate_geometry(
     history: List[GeometryParams],
     results: List[AeroResults],
-    iteration: int
+    iteration: int,
+    initial_geometry: Optional[Dict[str, float]] = None,
+    min_cl_constraint: float = 0.30
 ) -> GeometryParams:
     """
     Generate next airfoil candidate using trust-region optimization
@@ -29,15 +31,24 @@ def generate_geometry(
     """
     # First iteration: Baseline design
     if iteration == 0:
-        return GeometryParams(
-            thickness=0.12,  # 12% thickness
-            max_camber=0.02,  # 2% camber
-            camber_position=0.4,  # 40% chord
-            geometry_id=f"geo_{iteration:03d}"
-        )
+        if initial_geometry:
+            return GeometryParams(
+                thickness=initial_geometry["thickness"],
+                max_camber=initial_geometry["max_camber"],
+                camber_position=initial_geometry["camber_position"],
+                geometry_id=f"geo_{iteration:03d}"
+            )
+        else:
+            # Default to NACA 2412 (backwards compatibility)
+            return GeometryParams(
+                thickness=0.12,  # 12% thickness
+                max_camber=0.02,  # 2% camber
+                camber_position=0.4,  # 40% chord
+                geometry_id=f"geo_{iteration:03d}"
+            )
 
-    # Find best valid design so far (Cl >= 0.30)
-    valid_results = [r for r in results if r["Cl"] >= 0.30]
+    # Find best valid design so far using dynamic constraint
+    valid_results = [r for r in results if r["Cl"] >= min_cl_constraint]
 
     if not valid_results:
         # No valid designs yet, random sample

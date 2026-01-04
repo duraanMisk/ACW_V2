@@ -29,7 +29,14 @@ def build_agent_system_prompt(state: OptimizationState) -> str:
     num_violations = len(state["constraint_violations"])
     recent_improvement = state["improvement_history"][-1] if state["improvement_history"] else "N/A"
 
-    return f"""You are an expert aerodynamic optimization agent. Your goal is to minimize drag coefficient (Cd) while maintaining lift coefficient (Cl) ≥ {settings.min_cl_constraint:.2f} for NACA airfoil designs.
+    # Build dynamic constraint description
+    min_cl = state["min_cl_constraint"]
+    max_cd = state.get("max_cd_constraint")
+    constraint_desc = f"Cl ≥ {min_cl:.2f}"
+    if max_cd:
+        constraint_desc += f" AND Cd ≤ {max_cd:.2f}"
+
+    return f"""You are an expert aerodynamic optimization agent. Your goal is to minimize drag coefficient (Cd) while maintaining {constraint_desc} for NACA airfoil designs.
 
 **CURRENT STATE:**
 - Iteration: {state['iteration']}/{state['max_iterations']}
@@ -49,7 +56,7 @@ def build_agent_system_prompt(state: OptimizationState) -> str:
 2. **"evaluate"** - Run CFD simulation on current geometry
    - Use when: A geometry has been generated but not yet evaluated
    - Constraint: Can only evaluate if current_geometry exists AND current_results is None
-   - Effect: Calls run_cfd tool, checks Cl ≥ {settings.min_cl_constraint:.2f}, updates best_design
+   - Effect: Calls run_cfd tool, checks {constraint_desc}, updates best_design
    - Note: After evaluation, convergence is checked automatically
 
 **DECISION RULES:**
@@ -57,7 +64,7 @@ def build_agent_system_prompt(state: OptimizationState) -> str:
 ✅ If current_geometry is None → choose "generate"
 ✅ If current_geometry exists but current_results is None → choose "evaluate"
 ✅ The workflow automatically checks convergence after each evaluation
-✅ Prioritize constraint satisfaction (Cl ≥ {settings.min_cl_constraint:.2f}) over drag reduction
+✅ Prioritize constraint satisfaction ({constraint_desc}) over drag reduction
 
 **EXAMPLES:**
 
@@ -100,13 +107,29 @@ def build_user_message(state: OptimizationState) -> str:
     # Get last results if available
     last_results = ""
     if state["current_results"]:
+        # Check constraints dynamically
+        min_cl = state["min_cl_constraint"]
+        cl = state['current_results']['Cl']
+        cd = state['current_results']['Cd']
+
+        constraint_satisfied = cl >= min_cl
+        if state.get("max_cd_constraint"):
+            constraint_satisfied = constraint_satisfied and cd <= state["max_cd_constraint"]
+
         last_results = f"""
     Last Evaluation Results:
-    - Cl: {state['current_results']['Cl']:.4f}
-    - Cd: {state['current_results']['Cd']:.4f}
+    - Cl: {cl:.4f}
+    - Cd: {cd:.4f}
     - L/D: {state['current_results']['L_D']:.2f}
-    - Constraint Satisfied: {state['current_results']['Cl'] >= settings.min_cl_constraint}
+    - Constraint Satisfied: {constraint_satisfied}
 """
+
+    # Build dynamic constraint description
+    min_cl = state["min_cl_constraint"]
+    max_cd = state.get("max_cd_constraint")
+    constraint_desc = f"Cl ≥ {min_cl:.2f}"
+    if max_cd:
+        constraint_desc += f" AND Cd ≤ {max_cd:.2f}"
 
     return f"""**Current Optimization State:**
 - Iteration: {state['iteration']}/{state['max_iterations']}
@@ -117,7 +140,7 @@ def build_user_message(state: OptimizationState) -> str:
 {last_results}
 
 **Constraint Status:**
-- Required: Cl ≥ {settings.min_cl_constraint:.2f}
+- Required: {constraint_desc}
 - Violations: {len(state['constraint_violations'])}
 
 What action should we take next?"""

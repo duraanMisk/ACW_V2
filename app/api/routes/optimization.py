@@ -53,7 +53,13 @@ async def start_optimization(request: StartOptimizationRequest):
     try:
         session = await session_manager.create_session(
             session_id=session_id,
-            max_iterations=request.max_iterations
+            max_iterations=request.max_iterations,
+            angle_of_attack=request.angle_of_attack,
+            initial_thickness=request.initial_thickness,
+            initial_max_camber=request.initial_max_camber,
+            initial_camber_position=request.initial_camber_position,
+            min_cl_constraint=request.min_cl_constraint,
+            max_cd_constraint=request.max_cd_constraint
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

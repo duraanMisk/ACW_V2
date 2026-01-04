@@ -31,6 +31,12 @@ class OptimizationSession:
         created_at: Session creation timestamp
         updated_at: Last update timestamp
         max_iterations: Maximum iterations for this session
+        angle_of_attack: Angle of attack in degrees
+        initial_thickness: Initial airfoil thickness
+        initial_max_camber: Initial maximum camber
+        initial_camber_position: Initial camber position
+        min_cl_constraint: Minimum required lift coefficient
+        max_cd_constraint: Optional maximum drag coefficient
         stop_flag: Dict with 'stop' key to signal termination
     """
     session_id: str
@@ -42,6 +48,12 @@ class OptimizationSession:
     created_at: datetime = field(default_factory=datetime.now)
     updated_at: datetime = field(default_factory=datetime.now)
     max_iterations: int = 10
+    angle_of_attack: float = 2.0
+    initial_thickness: float = 0.12
+    initial_max_camber: float = 0.02
+    initial_camber_position: float = 0.4
+    min_cl_constraint: float = 0.30
+    max_cd_constraint: Optional[float] = None
     stop_flag: Dict[str, bool] = field(default_factory=lambda: {"stop": False})
 
 
@@ -72,7 +84,13 @@ class SessionManager:
     async def create_session(
         self,
         session_id: str,
-        max_iterations: int
+        max_iterations: int,
+        angle_of_attack: float,
+        initial_thickness: float,
+        initial_max_camber: float,
+        initial_camber_position: float,
+        min_cl_constraint: float,
+        max_cd_constraint: Optional[float]
     ) -> OptimizationSession:
         """
         Create a new optimization session
@@ -80,6 +98,12 @@ class SessionManager:
         Args:
             session_id: Unique session identifier
             max_iterations: Maximum iterations for optimization
+            angle_of_attack: Angle of attack in degrees
+            initial_thickness: Initial airfoil thickness
+            initial_max_camber: Initial maximum camber
+            initial_camber_position: Initial camber position
+            min_cl_constraint: Minimum required lift coefficient
+            max_cd_constraint: Optional maximum drag coefficient
 
         Returns:
             Created OptimizationSession
@@ -95,7 +119,13 @@ class SessionManager:
                 session_id=session_id,
                 status="queued",
                 state_queue=asyncio.Queue(),
-                max_iterations=max_iterations
+                max_iterations=max_iterations,
+                angle_of_attack=angle_of_attack,
+                initial_thickness=initial_thickness,
+                initial_max_camber=initial_max_camber,
+                initial_camber_position=initial_camber_position,
+                min_cl_constraint=min_cl_constraint,
+                max_cd_constraint=max_cd_constraint
             )
 
             self._sessions[session_id] = session
@@ -183,6 +213,12 @@ class SessionManager:
                 run_optimization_sync,
                 session_id,
                 session.max_iterations,
+                session.angle_of_attack,
+                session.initial_thickness,
+                session.initial_max_camber,
+                session.initial_camber_position,
+                session.min_cl_constraint,
+                session.max_cd_constraint,
                 session.state_queue,
                 loop,
                 session.stop_flag

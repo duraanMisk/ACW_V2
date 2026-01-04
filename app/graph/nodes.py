@@ -121,10 +121,21 @@ def generate_geometry_node(state: OptimizationState) -> OptimizationState:
     Returns:
         Updated state with new current_geometry
     """
+    # Build initial geometry dict for iteration 0
+    initial_geometry = None
+    if state["iteration"] == 0:
+        initial_geometry = {
+            "thickness": state["initial_thickness"],
+            "max_camber": state["initial_max_camber"],
+            "camber_position": state["initial_camber_position"]
+        }
+
     new_geometry = generate_geometry(
         history=state["design_history"],
         results=state["results_history"],
-        iteration=state["iteration"]
+        iteration=state["iteration"],
+        initial_geometry=initial_geometry,
+        min_cl_constraint=state["min_cl_constraint"]
     )
 
     return {
@@ -152,11 +163,19 @@ def run_cfd_node(state: OptimizationState) -> OptimizationState:
     if not state["current_geometry"]:
         raise ValueError("No geometry to evaluate - agent planning error")
 
-    # Run simulation
-    results = run_cfd_simulation(state["current_geometry"])
+    # Run simulation with user-specified angle of attack
+    results = run_cfd_simulation(
+        state["current_geometry"],
+        angle_of_attack=state["angle_of_attack"]
+    )
 
-    # Check constraint
-    constraint_satisfied = results["Cl"] >= 0.30
+    # Check constraints dynamically
+    min_cl = state["min_cl_constraint"]
+    constraint_satisfied = results["Cl"] >= min_cl
+
+    # Optional: Check max_cd_constraint
+    if constraint_satisfied and state.get("max_cd_constraint"):
+        constraint_satisfied = constraint_satisfied and results["Cd"] <= state["max_cd_constraint"]
 
     # Calculate improvement
     improvement = 0.0
@@ -176,7 +195,15 @@ def run_cfd_node(state: OptimizationState) -> OptimizationState:
 
     # Track constraint violations
     if not constraint_satisfied:
-        violation = f"Iteration {state['iteration']}: Cl={results['Cl']:.3f} < 0.30 (Cd={results['Cd']:.4f})"
+        violation = f"Iteration {state['iteration']}: Cl={results['Cl']:.3f} < {min_cl:.2f}"
+
+        # Add max_cd violation if applicable
+        if state.get("max_cd_constraint") and results["Cd"] > state["max_cd_constraint"]:
+            max_cd = state["max_cd_constraint"]
+            violation += f" AND Cd={results['Cd']:.4f} > {max_cd:.2f}"
+        else:
+            violation += f" (Cd={results['Cd']:.4f})"
+
         updated_state["constraint_violations"] = [violation]
         print(f"[DEBUG] Constraint violation recorded. Total violations: {len(state.get('constraint_violations', [])) + 1}")
 

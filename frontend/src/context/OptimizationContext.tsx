@@ -41,7 +41,14 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
  *   const { sessionId, status, startOptimization } = useOptimizationContext();
  *
  *   return (
- *     <button onClick={() => startOptimization(10)}>
+ *     <button onClick={() => startOptimization({
+ *       max_iterations: 10,
+ *       angle_of_attack: 2.0,
+ *       initial_thickness: 0.12,
+ *       initial_max_camber: 0.02,
+ *       initial_camber_position: 0.4,
+ *       min_cl_constraint: 0.30
+ *     })}>
  *       Start ({status})
  *     </button>
  *   );

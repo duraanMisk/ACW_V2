@@ -38,6 +38,16 @@ class OptimizationState(TypedDict):
     iteration: int  # Current iteration (0-indexed)
     max_iterations: int  # Stop condition
 
+    # ===== User Configuration =====
+    angle_of_attack: float  # Degrees, affects Cl calculation
+    min_cl_constraint: float  # User-defined minimum Cl
+    max_cd_constraint: Optional[float]  # User-defined maximum Cd (optional)
+
+    # Initial geometry (only used at iteration 0)
+    initial_thickness: float
+    initial_max_camber: float
+    initial_camber_position: float
+
     # ===== Current Candidate =====
     current_geometry: Optional[GeometryParams]  # Geometry being evaluated
     current_results: Optional[AeroResults]  # Results of current geometry

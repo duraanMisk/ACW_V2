@@ -89,9 +89,11 @@ class TestMockCFDSimulator:
             result = simulator.run(geometry)
             cl_values.append(result["Cl"])
 
+        # Phase 5: With physics-based AoA, Cl can be lower than 0.28
+        # Check that Cl is within physical bounds (0.0 to 2.0)
         for cl in cl_values:
-            assert 0.28 <= cl <= 2.0, \
-                f"Cl={cl:.3f} out of physical bounds [0.28, 2.0]. " \
+            assert 0.0 <= cl <= 2.0, \
+                f"Cl={cl:.3f} out of physical bounds [0.0, 2.0]. " \
                 f"Check clamping logic in MockCFDSimulator"
 
     def test_mock_cfd_cd_bounds(self):
@@ -204,7 +206,8 @@ class TestMockCFDSimulator:
         - Returns valid AeroResults
         - Geometry ID is preserved
         """
-        result = run_cfd_simulation(sample_geometry)
+        # Phase 5: run_cfd_simulation now requires angle_of_attack parameter
+        result = run_cfd_simulation(sample_geometry, angle_of_attack=2.0)
 
         assert result is not None, "run_cfd_simulation should return AeroResults"
         assert "Cl" in result, "Result should have Cl field"

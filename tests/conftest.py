@@ -65,6 +65,15 @@ def mock_initial_state(test_session_id):
         "timestamp_start": datetime.now().isoformat(),
         "iteration": 0,
         "max_iterations": 5,
+
+        # Phase 5: User configuration parameters
+        "angle_of_attack": 2.0,
+        "min_cl_constraint": 0.30,
+        "max_cd_constraint": None,
+        "initial_thickness": 0.12,
+        "initial_max_camber": 0.02,
+        "initial_camber_position": 0.4,
+
         "current_geometry": None,
         "current_results": None,
         "design_history": [],

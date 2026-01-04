@@ -5,7 +5,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '../services/api';
 import { useWebSocket } from './useWebSocket';
-import type { OptimizationStatus } from '../types/optimization';
+import type { OptimizationStatus, StartOptimizationRequest } from '../types/optimization';
 import type { AeroResults, GeometryParams } from '../types/geometry';
 import type { WebSocketEvent } from '../types/events';
 
@@ -18,7 +18,7 @@ export interface UseOptimizationReturn {
   error: string | null;
 
   // Actions
-  startOptimization: (maxIterations: number) => Promise<void>;
+  startOptimization: (request: StartOptimizationRequest) => Promise<void>;
   stopOptimization: () => Promise<void>;
 
   // Real-time data
@@ -57,7 +57,14 @@ export interface UseOptimizationReturn {
  * } = useOptimization();
  *
  * // Start optimization
- * await startOptimization(10);
+ * await startOptimization({
+ *   max_iterations: 10,
+ *   angle_of_attack: 2.0,
+ *   initial_thickness: 0.12,
+ *   initial_max_camber: 0.02,
+ *   initial_camber_position: 0.4,
+ *   min_cl_constraint: 0.30
+ * });
  *
  * // Monitor progress
  * console.log(`Iteration ${currentIteration}: Cd = ${latestResults?.Cd}`);
@@ -131,7 +138,7 @@ export function useOptimization(): UseOptimizationReturn {
    * Start a new optimization
    */
   const startOptimization = useCallback(
-    async (maxIter: number) => {
+    async (request: StartOptimizationRequest) => {
       setIsStarting(true);
       setError(null);
 
@@ -146,11 +153,11 @@ export function useOptimization(): UseOptimizationReturn {
         clearEvents();
 
         // Start optimization via API
-        const response = await api.startOptimization({ max_iterations: maxIter });
+        const response = await api.startOptimization(request);
 
         setSessionId(response.session_id);
         setStatus(response.status);
-        setMaxIterations(maxIter);
+        setMaxIterations(request.max_iterations);
 
         // Connect to WebSocket
         connect(response.session_id);

@@ -31,9 +31,16 @@ def run_optimization(max_iterations: int = 10):
 
     try:
         # Use shared optimization runner (CLI mode - no state_queue)
+        # Use default parameters for Phase 5 (maintains backwards compatibility)
         final_state = run_optimization_sync(
             session_id=session_id,
-            max_iterations=max_iterations
+            max_iterations=max_iterations,
+            angle_of_attack=2.0,  # Default cruise AoA
+            initial_thickness=0.12,  # NACA 2412
+            initial_max_camber=0.02,
+            initial_camber_position=0.4,
+            min_cl_constraint=0.30,  # Default constraint
+            max_cd_constraint=None  # No upper Cd limit
         )
 
         # Display results

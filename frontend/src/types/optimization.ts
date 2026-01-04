@@ -12,6 +12,12 @@ export type OptimizationStatus =
 
 export interface StartOptimizationRequest {
   max_iterations: number;
+  angle_of_attack: number;
+  initial_thickness: number;
+  initial_max_camber: number;
+  initial_camber_position: number;
+  min_cl_constraint: number;
+  max_cd_constraint?: number;
 }
 
 export interface SessionResponse {

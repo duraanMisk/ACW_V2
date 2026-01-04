@@ -13,13 +13,28 @@ from app.graph.state import OptimizationState
 from app.storage.csv_manager import create_session_directory
 
 
-def build_initial_state(session_id: str, max_iterations: int) -> Dict[str, Any]:
+def build_initial_state(
+    session_id: str,
+    max_iterations: int,
+    angle_of_attack: float,
+    initial_thickness: float,
+    initial_max_camber: float,
+    initial_camber_position: float,
+    min_cl_constraint: float,
+    max_cd_constraint: Optional[float]
+) -> Dict[str, Any]:
     """
     Build initial state for optimization
 
     Args:
         session_id: Unique session identifier
         max_iterations: Maximum number of iterations
+        angle_of_attack: Angle of attack in degrees
+        initial_thickness: Initial airfoil thickness (fraction)
+        initial_max_camber: Initial maximum camber (fraction)
+        initial_camber_position: Initial camber position (fraction)
+        min_cl_constraint: Minimum required lift coefficient
+        max_cd_constraint: Optional maximum drag coefficient
 
     Returns:
         Initial state dictionary
@@ -29,6 +44,16 @@ def build_initial_state(session_id: str, max_iterations: int) -> Dict[str, Any]:
         "timestamp_start": datetime.now().isoformat(),
         "iteration": 0,
         "max_iterations": max_iterations,
+
+        # User configuration
+        "angle_of_attack": angle_of_attack,
+        "min_cl_constraint": min_cl_constraint,
+        "max_cd_constraint": max_cd_constraint,
+        "initial_thickness": initial_thickness,
+        "initial_max_camber": initial_max_camber,
+        "initial_camber_position": initial_camber_position,
+
+        # Optimization state
         "current_geometry": None,
         "current_results": None,
         "design_history": [],
@@ -116,7 +141,14 @@ def build_websocket_event(state: Dict[str, Any]) -> Dict[str, Any]:
     # Check for CFD results
     current_results = state.get("current_results")
     if current_results:
-        constraint_satisfied = current_results.get("Cl", 0) >= 0.30
+        # Check constraints dynamically
+        min_cl = state.get("min_cl_constraint", 0.30)
+        constraint_satisfied = current_results.get("Cl", 0) >= min_cl
+
+        # Optional: Check max_cd_constraint
+        if state.get("max_cd_constraint"):
+            max_cd = state["max_cd_constraint"]
+            constraint_satisfied = constraint_satisfied and current_results.get("Cd", float('inf')) <= max_cd
 
         # Calculate improvement
         improvement_history = state.get("improvement_history", [])
@@ -146,6 +178,12 @@ def build_websocket_event(state: Dict[str, Any]) -> Dict[str, Any]:
 def run_optimization_sync(
     session_id: str,
     max_iterations: int,
+    angle_of_attack: float,
+    initial_thickness: float,
+    initial_max_camber: float,
+    initial_camber_position: float,
+    min_cl_constraint: float,
+    max_cd_constraint: Optional[float],
     state_queue: Optional[asyncio.Queue] = None,
     loop: Optional[asyncio.AbstractEventLoop] = None,
     stop_flag: Optional[Dict[str, bool]] = None
@@ -160,6 +198,12 @@ def run_optimization_sync(
     Args:
         session_id: Unique session identifier
         max_iterations: Maximum number of iterations
+        angle_of_attack: Angle of attack in degrees
+        initial_thickness: Initial airfoil thickness
+        initial_max_camber: Initial maximum camber
+        initial_camber_position: Initial camber position
+        min_cl_constraint: Minimum required lift coefficient
+        max_cd_constraint: Optional maximum drag coefficient
         state_queue: Optional asyncio.Queue for streaming events (API mode)
         loop: Optional event loop for async queue operations (API mode)
         stop_flag: Optional dict with 'stop' key to signal early termination
@@ -174,7 +218,16 @@ def run_optimization_sync(
     create_session_directory(session_id)
 
     # Build initial state
-    initial_state = build_initial_state(session_id, max_iterations)
+    initial_state = build_initial_state(
+        session_id=session_id,
+        max_iterations=max_iterations,
+        angle_of_attack=angle_of_attack,
+        initial_thickness=initial_thickness,
+        initial_max_camber=initial_max_camber,
+        initial_camber_position=initial_camber_position,
+        min_cl_constraint=min_cl_constraint,
+        max_cd_constraint=max_cd_constraint
+    )
 
     # Compile graph
     graph = create_optimization_graph()

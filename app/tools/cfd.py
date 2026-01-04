@@ -25,9 +25,10 @@ class MockCFDSimulator(CFDSimulator):
     Note: This will be replaced with SU2/OpenFOAM later
     """
 
-    def __init__(self, reynolds_number: float = 500000):
+    def __init__(self, reynolds_number: float = 500000, angle_of_attack: float = 2.0):
         self.re = reynolds_number
         self.aspect_ratio = 6.0  # Typical wing
+        self.aoa = angle_of_attack  # degrees
 
     def run(self, geometry: GeometryParams) -> AeroResults:
         """
@@ -41,16 +42,19 @@ class MockCFDSimulator(CFDSimulator):
         m = geometry["max_camber"]
         p = geometry["camber_position"]
 
-        # Lift coefficient (thin airfoil theory)
-        # Assume angle of attack adjusted to maintain lift
-        cl_camber = 2 * np.pi * m * (1 + 0.77 * (1 - 2 * p))  # Camber contribution
+        # Lift coefficient using thin airfoil theory
+        # cl_alpha = 2π per radian for thin airfoils
+        cl_alpha = 2 * np.pi  # per radian
+        alpha_rad = self.aoa * (np.pi / 180)  # Convert degrees to radians
+        cl_aoa = cl_alpha * alpha_rad  # Lift from angle of attack
 
-        # Base lift at cruise angle of attack + camber contribution
-        # Using cl_base = 0.40 ensures ~90% of designs satisfy Cl ≥ 0.30 constraint
-        cl_base = 0.40  # Higher baseline for typical cruise conditions
-        cl = cl_base + cl_camber
+        # Camber contribution
+        cl_camber = 2 * np.pi * m * (1 + 0.77 * (1 - 2 * p))
 
-        # Add realistic CFD uncertainty (reduced to 0.003 to minimize constraint violations)
+        # Total lift coefficient
+        cl = cl_aoa + cl_camber
+
+        # Add realistic CFD uncertainty
         cl += np.random.normal(0, 0.003)
 
         # Drag coefficient
@@ -68,9 +72,8 @@ class MockCFDSimulator(CFDSimulator):
         # Add realistic noise (CFD convergence uncertainty)
         cd += np.random.normal(0, 0.0001)
 
-        # Ensure physical bounds
-        # Enforce constraint minimum Cl ≥ 0.30
-        cl = max(0.30, min(cl, 2.0))
+        # Ensure physical bounds (NOT constraint enforcement - that's in run_cfd_node)
+        cl = max(0.0, min(cl, 2.0))
         cd = max(0.001, min(cd, 0.5))
 
         return AeroResults(
@@ -103,13 +106,22 @@ class SU2Simulator(CFDSimulator):
 SIMULATOR = MockCFDSimulator()
 
 
-def run_cfd_simulation(geometry: GeometryParams) -> AeroResults:
+def run_cfd_simulation(geometry: GeometryParams, angle_of_attack: float) -> AeroResults:
     """
     Public interface for CFD simulation
+
+    Args:
+        geometry: NACA airfoil parameters
+        angle_of_attack: Angle of attack in degrees
+
+    Returns:
+        AeroResults with Cl, Cd, L/D
 
     To switch to real CFD:
     1. Change SIMULATOR = SU2Simulator()
     2. Ensure SU2 binary is in PATH
     3. All code remains unchanged
     """
-    return SIMULATOR.run(geometry)
+    # Create simulator with specified AoA (stateless approach for testing)
+    simulator = MockCFDSimulator(angle_of_attack=angle_of_attack)
+    return simulator.run(geometry)
