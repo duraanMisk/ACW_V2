@@ -4,7 +4,15 @@
       "Bash(python -m pytest:*)",
       "Bash(dir:*)",
       "Bash(npm install:*)",
-      "Bash(npm run build)"
+      "Bash(npm run build)",
+      "Bash(findstr:*)",
+      "Bash(test:*)",
+      "Bash(powershell -ExecutionPolicy Bypass -File start.ps1:*)",
+      "Bash(netstat:*)",
+      "Bash(xargs:*)",
+      "Bash(curl:*)",
+      "Bash(powershell -Command \"Invoke-WebRequest -Uri http://localhost:8000/health -UseBasicParsing -TimeoutSec 2 | Select-Object StatusCode\")",
+      "Bash(powershell -Command:*)"
     ]
   }
 }
